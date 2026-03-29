@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MrBeast 风格视频封面生成器</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #08080f;
+  color: #e0e0e0;
+  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+  min-height: 100vh;
+}
+
+header {
+  background: linear-gradient(135deg, #0d0d18 0%, #0a1a0a 100%);
+  border-bottom: 1px solid #1a2a1a;
+  padding: 16px 28px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: sticky; top: 0; z-index: 100;
+}
+.logo {
+  width: 38px; height: 38px;
+  background: linear-gradient(135deg, #00ff88, #00aa55);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; flex-shrink: 0;
+  box-shadow: 0 0 20px rgba(0,255,136,0.3);
+}
+header h1 { font-size: 16px; font-weight: 700; color: #fff; }
+header p { font-size: 11px; color: #44664a; margin-top: 2px; }
+
+.main {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 24px;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 28px 20px;
+  align-items: start;
+}
+
+/* ─ Cards ─ */
+.card {
+  background: #0f0f1a;
+  border: 1px solid #1a1a28;
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+.card-head {
+  padding: 13px 18px;
+  border-bottom: 1px solid #1a1a28;
+  display: flex; align-items: center; gap: 10px;
+}
+.step-badge {
+  width: 22px; height: 22px;
+  background: #00aa55;
+  color: #000; border-radius: 50%;
+  font-size: 11px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.card-head h2 { font-size: 13px; font-weight: 600; color: #ddd; }
+.card-body { padding: 16px 18px; }
+
+/* ─ Upload ─ */
+.drop-zone {
+  border: 2px dashed #252535;
+  border-radius: 10px;
+  padding: 28px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+.drop-zone:hover, .drop-zone.over {
+  border-color: #00aa55;
+  background: rgba(0,170,85,0.04);
+}
+.drop-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.drop-zone .dz-icon { font-size: 32px; }
+.drop-zone .dz-text { font-size: 12px; color: #666; margin-top: 8px; }
+.drop-zone .dz-hint { font-size: 10px; color: #333; margin-top: 4px; }
+
+#previewWrap { display: none; }
+#previewImg {
+  width: 100%; border-radius: 8px;
+  object-fit: cover; max-height: 200px; display: block;
+}
+.replace-btn {
+  display: block; width: 100%; margin-top: 8px;
+  padding: 6px; font-size: 11px; color: #00aa55;
+  background: none; border: 1px solid #00aa55;
+  border-radius: 8px; cursor: pointer; transition: all 0.2s;
+}
+.replace-btn:hover { background: rgba(0,170,85,0.1); }
+
+/* ─ Inputs ─ */
+.field-label {
+  font-size: 11px; color: #888;
+  display: block; margin-bottom: 6px;
+}
+textarea, .text-input {
+  width: 100%;
+  background: #0a0a14;
+  border: 1px solid #222232;
+  border-radius: 8px;
+  color: #ddd;
+  font-size: 13px;
+  padding: 10px 12px;
+  font-family: inherit;
+  transition: border-color 0.2s;
+  resize: none;
+}
+textarea:focus, .text-input:focus { outline: none; border-color: #00aa55; }
+textarea { height: 74px; }
+.char-count { font-size: 10px; color: #333; text-align: right; margin-top: 3px; }
+
+/* ─ Emotion Grid ─ */
+.emo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.emo-btn {
+  padding: 9px 7px; text-align: center;
+  background: #0a0a14; border: 1px solid #222232;
+  border-radius: 9px; cursor: pointer;
+  font-size: 11px; color: #888; line-height: 1.5;
+  transition: all 0.2s;
+}
+.emo-btn:hover { border-color: #00aa55; color: #00cc66; }
+.emo-btn.active { border-color: #00aa55; background: rgba(0,170,85,0.1); color: #00cc66; }
+.emo-btn .emo-icon { font-size: 16px; display: block; margin-bottom: 2px; }
+
+/* ─ Format Grid ─ */
+.fmt-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 7px; }
+.fmt-btn {
+  padding: 10px 6px; text-align: center;
+  background: #0a0a14; border: 1px solid #222232;
+  border-radius: 9px; cursor: pointer;
+  font-size: 11px; color: #888; line-height: 1.5;
+  transition: all 0.2s;
+}
+.fmt-btn:hover { border-color: #4488ff; color: #5599ff; }
+.fmt-btn.active { border-color: #4488ff; background: rgba(68,136,255,0.1); color: #5599ff; }
+.fmt-icon {
+  width: 28px; height: 21px;
+  border: 2px solid currentColor;
+  border-radius: 2px; margin: 0 auto 4px;
+}
+.fmt-icon.p { width: 19px; height: 25px; }
+.fmt-icon.b {
+  display: flex; gap: 2px; padding: 2px; width: 32px; height: 20px;
+}
+.fmt-icon.b span { flex: 1; background: currentColor; border-radius: 1px; opacity: 0.6; }
+
+/* ─ Color Config ─ */
+.color-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.color-row label { font-size: 11px; color: #888; flex: 1; }
+input[type="color"] {
+  width: 36px; height: 28px;
+  border: 1px solid #222232; border-radius: 6px;
+  background: none; cursor: pointer; padding: 2px;
+}
+.color-preset {
+  display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px;
+}
+.color-swatch {
+  width: 20px; height: 20px; border-radius: 4px;
+  cursor: pointer; border: 2px solid transparent;
+  transition: all 0.15s; flex-shrink: 0;
+}
+.color-swatch:hover, .color-swatch.active { border-color: #fff; transform: scale(1.1); }
+
+/* ─ Generate Btn ─ */
+.gen-btn {
+  width: 100%; padding: 13px;
+  background: linear-gradient(135deg, #00cc66, #009944);
+  border: none; border-radius: 11px;
+  color: #000; font-size: 14px; font-weight: 700;
+  cursor: pointer; transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.gen-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 24px rgba(0,204,102,0.35); }
+.gen-btn:active { transform: none; }
+.gen-btn:disabled { background: #1a1a28; color: #444; cursor: not-allowed; transform: none; box-shadow: none; }
+
+/* ─ Results ─ */
+.results-card {
+  background: #0f0f1a;
+  border: 1px solid #1a1a28;
+  border-radius: 14px;
+  overflow: hidden;
+  min-height: 560px;
+}
+.res-head {
+  padding: 14px 20px;
+  border-bottom: 1px solid #1a1a28;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.res-head h2 { font-size: 13px; font-weight: 600; color: #ddd; }
+.res-meta { font-size: 11px; color: #444; }
+
+/* ─ Tabs ─ */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid #1a1a28;
+  padding: 0 20px;
+  display: none;
+}
+.tab-btn {
+  padding: 10px 18px; font-size: 12px; color: #555;
+  border-bottom: 2px solid transparent;
+  cursor: pointer; transition: all 0.2s;
+}
+.tab-btn:hover { color: #888; }
+.tab-btn.active { color: #00cc66; border-bottom-color: #00cc66; }
+
+/* ─ Progress ─ */
+.progress-wrap {
+  padding: 32px 20px;
+  display: none;
+}
+.prog-title {
+  font-size: 12px; color: #888; margin-bottom: 12px;
+  display: flex; align-items: center; gap: 8px;
+}
+.pulse-dot {
+  width: 7px; height: 7px; background: #00cc66; border-radius: 50%;
+  animation: pls 1.2s ease infinite;
+}
+@keyframes pls { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+.prog-bar { background: #1a1a26; border-radius: 3px; height: 3px; overflow: hidden; margin-bottom: 14px; }
+.prog-fill { height: 100%; background: linear-gradient(90deg,#00aa55,#00ff88); border-radius: 3px; transition: width 0.4s; width: 0%; }
+.prog-steps { display: flex; flex-direction: column; gap: 5px; }
+.prog-step { font-size: 11px; color: #333; display: flex; align-items: center; gap: 7px; }
+.prog-step.active { color: #888; }
+.prog-step.done { color: #00aa55; }
+
+/* ─ Empty ─ */
+.empty {
+  text-align: center; padding: 70px 20px; color: #222;
+}
+.empty .big { font-size: 44px; margin-bottom: 14px; }
+.empty p { font-size: 13px; line-height: 1.9; }
+
+/* ─ Grid ─ */
+.covers-body { padding: 18px; }
+.covers-section-label { font-size: 11px; color: #444; margin-bottom: 10px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.cover-card {
+  background: #0a0a12; border: 1px solid #1a1a24;
+  border-radius: 10px; overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s;
+}
+.cover-card:hover { border-color: #2a2a3a; transform: translateY(-2px); }
+.cover-canvas-wrap { position: relative; overflow: hidden; }
+.cover-canvas-wrap canvas { display: block; width: 100%; }
+.card-foot {
+  padding: 8px 10px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.ver-tag { font-size: 10px; color: #444; }
+.dl-btn {
+  font-size: 10px; color: #00aa55;
+  background: none; border: 1px solid #00aa55;
+  padding: 3px 10px; border-radius: 14px;
+  cursor: pointer; transition: all 0.2s;
+}
+.dl-btn:hover { background: rgba(0,170,85,0.1); }
+
+/* ─ Toast ─ */
+.toast {
+  position: fixed; bottom: 24px; right: 24px;
+  padding: 11px 18px; border-radius: 9px;
+  font-size: 12px; font-weight: 500; z-index: 9999;
+  transform: translateY(16px); opacity: 0;
+  transition: all 0.25s; pointer-events: none;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.ok { background: #071a0e; border: 1px solid #00aa55; color: #00cc66; }
+.toast.err { background: #1a0710; border: 1px solid #cc0033; color: #ff4466; }
+.toast.inf { background: #111; border: 1px solid #282838; color: #888; }
+
+/* ─ Tip Box ─ */
+.tip {
+  background: rgba(0,170,85,0.05); border: 1px solid rgba(0,170,85,0.12);
+  border-radius: 8px; padding: 10px 12px; margin-top: 12px;
+  font-size: 10px; color: #3a7a4a; line-height: 1.7;
+}
+.tip strong { color: #00aa55; }
+
+@media(max-width:860px) {
+  .main { grid-template-columns: 1fr; }
+  .grid-3 { grid-template-columns: repeat(3,1fr); }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">⚡</div>
+  <div>
+    <h1>MrBeast 风格视频封面生成器</h1>
+    <p>上传人物照片 · 输入标题 · 选择情绪 · 一键生成 3 个设计版本</p>
+  </div>
+</header>
+
+<div class="main">
+<!-- ════ LEFT PANEL ════ -->
+<div>
+
+  <!-- 1. Upload -->
+  <div class="card">
+    <div class="card-head"><div class="step-badge">1</div><h2>上传人物照片</h2></div>
+    <div class="card-body">
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" accept="image/*">
+        <div class="dz-icon">🖼️</div>
+        <div class="dz-text">点击选择或拖拽照片到此处</div>
+        <div class="dz-hint">JPG / PNG / WEBP · 建议清晰正面照</div>
+      </div>
+      <div id="previewWrap">
+        <img id="previewImg" alt="预览">
+        <button class="replace-btn" onclick="triggerUpload()">🔄 更换照片</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Title -->
+  <div class="card">
+    <div class="card-head"><div class="step-badge">2</div><h2>封面标题（严格按原文显示）</h2></div>
+    <div class="card-body">
+      <label class="field-label">第一行文字</label>
+      <input class="text-input" type="text" id="line1" placeholder="例：一场价值万亿的" maxlength="12">
+      <label class="field-label" style="margin-top:10px;">第二行文字</label>
+      <input class="text-input" type="text" id="line2" placeholder="例：平台迁移浪潮" maxlength="12">
+      <div class="tip"><strong>💡</strong> 建议每行 6~10 字，两行合计不超过 20 字效果最佳</div>
+    </div>
+  </div>
+
+  <!-- 3. Emotion -->
+  <div class="card">
+    <div class="card-head"><div class="step-badge">3</div><h2>情绪氛围</h2></div>
+    <div class="card-body">
+      <div class="emo-grid">
+        <div class="emo-btn active" data-emo="urgent" onclick="pickEmo(this)">
+          <span class="emo-icon">⚠️</span>紧迫 / 危机感
+        </div>
+        <div class="emo-btn" data-emo="exciting" onclick="pickEmo(this)">
+          <span class="emo-icon">🚀</span>兴奋 / 机会感
+        </div>
+        <div class="emo-btn" data-emo="authority" onclick="pickEmo(this)">
+          <span class="emo-icon">🎯</span>权威 / 分析感
+        </div>
+        <div class="emo-btn" data-emo="shocking" onclick="pickEmo(this)">
+          <span class="emo-icon">💥</span>震撼 / 颠覆感
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Format -->
+  <div class="card">
+    <div class="card-head"><div class="step-badge">4</div><h2>封面格式</h2></div>
+    <div class="card-body">
+      <div class="fmt-grid">
+        <div class="fmt-btn active" data-fmt="portrait" onclick="pickFmt(this)">
+          <div class="fmt-icon p"></div>
+          竖屏 3:4<br><small style="color:#444">抖音/小红书</small>
+        </div>
+        <div class="fmt-btn" data-fmt="landscape" onclick="pickFmt(this)">
+          <div class="fmt-icon"></div>
+          横屏 16:9<br><small style="color:#444">B站/YouTube</small>
+        </div>
+        <div class="fmt-btn" data-fmt="both" onclick="pickFmt(this)">
+          <div class="fmt-icon b"><span></span><span></span></div>
+          两种格式<br><small style="color:#444">共 6 张</small>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Style -->
+  <div class="card">
+    <div class="card-head"><div class="step-badge">5</div><h2>文字颜色</h2></div>
+    <div class="card-body">
+      <div class="color-row">
+        <label>主标题颜色</label>
+        <input type="color" id="colorMain" value="#ffffff">
+      </div>
+      <div class="color-preset" id="presetMain"></div>
+      <div class="tip" style="margin-top:8px;"><strong>注：</strong>最多使用 2 种颜色，背景始终为深色</div>
+    </div>
+  </div>
+
+  <!-- Generate -->
+  <button class="gen-btn" id="genBtn" onclick="generate()">
+    ✨ 生成封面
+  </button>
+
+</div>
+
+<!-- ════ RIGHT PANEL ════ -->
+<div class="results-card" id="resultsCard">
+  <div class="res-head">
+    <h2>封面预览</h2>
+    <span class="res-meta" id="resMeta">待生成</span>
+  </div>
+
+  <div class="tabs" id="tabsEl">
+    <div class="tab-btn active" onclick="switchTab('portrait',this)">竖屏 3:4</div>
+    <div class="tab-btn" onclick="switchTab('landscape',this)">横屏 16:9</div>
+  </div>
+
+  <div class="progress-wrap" id="progWrap">
+    <div class="prog-title"><div class="pulse-dot"></div><span id="progLabel">正在生成…</span></div>
+    <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+    <div class="prog-steps" id="progSteps"></div>
+  </div>
+
+  <div class="empty" id="emptyEl">
+    <div class="big">🎬</div>
+    <p>填写左侧信息后<br>点击「生成封面」</p>
+  </div>
+
+  <div class="covers-body" id="coversBody" style="display:none;">
+    <div id="portraitSec">
+      <p class="covers-section-label">📱 竖屏 3:4 — 抖音 / 小红书 / 视频号</p>
+      <div class="grid-3" id="portraitGrid"></div>
+    </div>
+    <div id="landscapeSec" style="display:none; margin-top:20px;">
+      <p class="covers-section-label">🖥️ 横屏 16:9 — B站 / YouTube</p>
+      <div class="grid-3" id="landscapeGrid"></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- .main -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+// ════ Config ════
+const EMOTIONS = {
+  urgent: {
+    bg: ['#030d06','#041408','#071d0a'],
+    accent: '#00cc44',
+    overlayType: 'circuit',
+    lightColor: 'rgba(0,180,60,0.55)',
+    vignette: 0.75
+  },
+  exciting: {
+    bg: ['#0a0800','#150e00','#0d0a00'],
+    accent: '#ffaa00',
+    overlayType: 'rays',
+    lightColor: 'rgba(255,150,0,0.5)',
+    vignette: 0.65
+  },
+  authority: {
+    bg: ['#030610','#040815','#050a18'],
+    accent: '#4488ff',
+    overlayType: 'grid',
+    lightColor: 'rgba(50,100,255,0.45)',
+    vignette: 0.7
+  },
+  shocking: {
+    bg: ['#080004','#0e0006','#060002'],
+    accent: '#ff5500',
+    overlayType: 'shatter',
+    lightColor: 'rgba(255,80,0,0.5)',
+    vignette: 0.8
+  }
+};
+
+const PRESETS = {
+  main: ['#ffffff','#fffde7','#e3f9e5','#fff9c4','#ffd740','#ff8a65']
+};
+
+// ════ State ════
+let uploadedImg = null;
+let emotion = 'urgent';
+let fmt = 'portrait';
+
+// ════ Init ════
+buildPresets();
+
+function buildPresets() {
+  const container = document.getElementById('presetMain');
+  PRESETS.main.forEach(c => {
+    const sw = document.createElement('div');
+    sw.className = 'color-swatch' + (c === '#ffffff' ? ' active' : '');
+    sw.style.background = c;
+    sw.title = c;
+    sw.onclick = () => {
+      document.getElementById('colorMain').value = c;
+      container.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+      sw.classList.add('active');
+    };
+    container.appendChild(sw);
+  });
+}
+
+// ════ Upload ════
+const dropZone = document.getElementById('dropZone');
+const fileInput = document.getElementById('fileInput');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('over');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+function handleFile(file) {
+  if (!file.type.startsWith('image/')) { toast('请上传图片文件', 'err'); return; }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      uploadedImg = img;
+      document.getElementById('previewImg').src = ev.target.result;
+      dropZone.style.display = 'none';
+      document.getElementById('previewWrap').style.display = 'block';
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function triggerUpload() { fileInput.click(); }
+
+// ════ Selectors ════
+function pickEmo(el) {
+  document.querySelectorAll('.emo-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  emotion = el.dataset.emo;
+}
+function pickFmt(el) {
+  document.querySelectorAll('.fmt-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  fmt = el.dataset.fmt;
+  const btn = document.getElementById('genBtn');
+  btn.textContent = fmt === 'both' ? '✨ 生成全部封面（共 6 张）' : '✨ 生成封面（3 个版本）';
+}
+
+// ════ Tab ════
+function switchTab(type, el) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('portraitSec').style.display = type === 'portrait' ? 'block' : 'none';
+  document.getElementById('landscapeSec').style.display = type === 'landscape' ? 'block' : 'none';
+}
+
+// ════ Generate ════
+async function generate() {
+  const l1 = document.getElementById('line1').value.trim();
+  const l2 = document.getElementById('line2').value.trim();
+  if (!uploadedImg) { toast('请先上传人物照片', 'err'); return; }
+  if (!l1 && !l2) { toast('请输入封面文字', 'err'); return; }
+
+  const btn = document.getElementById('genBtn');
+  btn.disabled = true;
+
+  document.getElementById('emptyEl').style.display = 'none';
+  document.getElementById('coversBody').style.display = 'none';
+  document.getElementById('tabsEl').style.display = 'none';
+  document.getElementById('portraitGrid').innerHTML = '';
+  document.getElementById('landscapeGrid').innerHTML = '';
+  document.getElementById('landscapeSec').style.display = 'none';
+
+  const progWrap = document.getElementById('progWrap');
+  progWrap.style.display = 'block';
+
+  const formats = fmt === 'both' ? ['portrait','landscape'] : [fmt];
+  const tasks = [];
+  for (const f of formats) for (let v = 0; v < 3; v++) tasks.push({ f, v });
+
+  // Build progress steps
+  const stepsEl = document.getElementById('progSteps');
+  stepsEl.innerHTML = '';
+  tasks.forEach(({f,v}) => {
+    const d = document.createElement('div');
+    d.className = 'prog-step';
+    d.id = `ps-${f}-${v}`;
+    d.innerHTML = `<span>⏳</span>${f==='portrait'?'竖屏':'横屏'} 版本 ${v+1}`;
+    stepsEl.appendChild(d);
+  });
+
+  const colorMain = document.getElementById('colorMain').value;
+  let done = 0;
+  setProgress(0, tasks.length);
+
+  for (const {f, v} of tasks) {
+    const el = document.getElementById(`ps-${f}-${v}`);
+    el.classList.add('active');
+    el.querySelector('span').textContent = '⚙️';
+
+    await new Promise(r => setTimeout(r, 20)); // allow repaint
+    try {
+      const canvas = await renderCover({ f, v, l1, l2, colorMain });
+      addCard(f, canvas, v + 1);
+      el.classList.remove('active'); el.classList.add('done');
+      el.querySelector('span').textContent = '✅';
+    } catch(e) {
+      el.querySelector('span').textContent = '❌';
+      console.error(e);
+    }
+    done++;
+    setProgress(done, tasks.length);
+    await new Promise(r => setTimeout(r, 10));
+  }
+
+  progWrap.style.display = 'none';
+  document.getElementById('coversBody').style.display = 'block';
+  if (fmt === 'both') {
+    document.getElementById('tabsEl').style.display = 'flex';
+    document.getElementById('landscapeSec').style.display = 'block';
+  }
+  btn.disabled = false;
+  document.getElementById('resMeta').textContent = `已生成 ${done} 张封面`;
+  toast(`✅ 生成完成！共 ${done} 张`, 'ok');
+}
+
+function setProgress(done, total) {
+  const pct = total ? done / total * 100 : 0;
+  document.getElementById('progFill').style.width = pct + '%';
+  document.getElementById('progLabel').textContent = `正在生成… (${done}/${total})`;
+}
+
+// ════ Core: Canvas Render ════
+async function renderCover({ f, v, l1, l2, colorMain }) {
+  const isPortrait = f === 'portrait';
+  // Canvas size
+  const W = isPortrait ? 900 : 1920;
+  const H = isPortrait ? 1200 : 1080;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  const emo = EMOTIONS[emotion];
+
+  // ── 1. Background gradient ──
+  const bgColors = emo.bg;
+  const bgGrad = ctx.createRadialGradient(W*0.5, H*0.4, 0, W*0.5, H*0.5, W*0.85);
+  bgGrad.addColorStop(0, bgColors[1]);
+  bgGrad.addColorStop(0.5, bgColors[0]);
+  bgGrad.addColorStop(1, '#000000');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // ── 2. Background overlay pattern ──
+  drawBgPattern(ctx, W, H, emo, v);
+
+  // ── 3. Person photo (bottom portion) ──
+  const textAreaH = isPortrait ? H * 0.42 : H * 0.38;
+  await drawPerson(ctx, uploadedImg, W, H, textAreaH, isPortrait, v, emo);
+
+  // ── 4. Vignette ──
+  drawVignette(ctx, W, H, emo.vignette);
+
+  // ── 5. Color grade overlay ──
+  ctx.globalCompositeOperation = 'color';
+  ctx.fillStyle = emo.lightColor;
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+
+  // ── 6. Top gradient (ensure text readability) ──
+  const topGrad = ctx.createLinearGradient(0, 0, 0, textAreaH + H * 0.1);
+  topGrad.addColorStop(0, 'rgba(0,0,0,0.88)');
+  topGrad.addColorStop(0.7, 'rgba(0,0,0,0.6)');
+  topGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = topGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // ── 7. Text ──
+  drawText(ctx, l1, l2, W, H, colorMain, isPortrait, v);
+
+  // ── 8. Accent line under text ──
+  drawAccentLine(ctx, W, H, textAreaH, emo.accent, isPortrait);
+
+  return canvas;
+}
+
+// ── Background patterns ──
+function drawBgPattern(ctx, W, H, emo, v) {
+  ctx.save();
+  ctx.globalAlpha = 0.12 + v * 0.03;
+
+  if (emo.overlayType === 'circuit') {
+    // Circuit board lines
+    ctx.strokeStyle = emo.accent;
+    ctx.lineWidth = 1;
+    const step = 60;
+    for (let x = 0; x < W; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      for (let y = 0; y < H; y += step) {
+        if (Math.random() > 0.5) ctx.lineTo(x + (Math.random()>0.5?step:0), y + step);
+        else ctx.lineTo(x, y + step);
+      }
+      ctx.stroke();
+    }
+    // Dots at intersections
+    ctx.fillStyle = emo.accent;
+    for (let x = 0; x < W; x += step) {
+      for (let y = 0; y < H; y += step) {
+        if (Math.random() > 0.7) {
+          ctx.beginPath();
+          ctx.arc(x, y, 2.5, 0, Math.PI*2);
+          ctx.fill();
+        }
+      }
+    }
+  } else if (emo.overlayType === 'rays') {
+    // Radial rays from bottom
+    const cx = W * 0.5, cy = H * 1.1;
+    for (let a = -60; a <= 60; a += 6 + v) {
+      const rad = a * Math.PI / 180;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.sin(rad) * W * 1.5, cy - Math.cos(rad) * H * 1.5);
+      ctx.strokeStyle = emo.accent;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  } else if (emo.overlayType === 'grid') {
+    // Fine grid
+    ctx.strokeStyle = emo.accent;
+    ctx.lineWidth = 0.5;
+    const g = 80;
+    for (let x = 0; x < W; x += g) {
+      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke();
+    }
+    for (let y = 0; y < H; y += g) {
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+    }
+  } else if (emo.overlayType === 'shatter') {
+    // Crack lines from center
+    ctx.strokeStyle = emo.accent;
+    const cx = W*0.5, cy = H*0.5;
+    for (let i = 0; i < 20 + v*4; i++) {
+      const angle = (i / 20) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      let x = cx, y = cy;
+      for (let s = 0; s < 8; s++) {
+        x += Math.cos(angle + (Math.random()-0.5)) * 80;
+        y += Math.sin(angle + (Math.random()-0.5)) * 80;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+}
+
+// ── Draw person ──
+async function drawPerson(ctx, img, W, H, textAreaH, isPortrait, v, emo) {
+  if (!img) return;
+
+  ctx.save();
+
+  // Person occupies bottom portion
+  const personTop = textAreaH * 0.85;
+  const personH = H - personTop;
+  const personW = personH * (img.naturalWidth / img.naturalHeight);
+
+  // Version variations: position shift
+  const xOffsets = [0, W * 0.08, -W * 0.05];
+  const scaleFactors = [1.0, 0.95, 1.08];
+  const xOff = xOffsets[v] || 0;
+  const sc = scaleFactors[v] || 1;
+
+  const pw = personW * sc;
+  const ph = personH * sc;
+  const px = (W - pw) / 2 + xOff;
+  const py = H - ph;
+
+  // Clip to canvas
+  ctx.beginPath();
+  ctx.rect(0, personTop, W, H);
+  ctx.clip();
+
+  // Draw image
+  ctx.drawImage(img, px, py, pw, ph);
+
+  // Rim light effect (bottom-up gradient to simulate backlight)
+  const rimGrad = ctx.createLinearGradient(0, H, 0, personTop);
+  rimGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  rimGrad.addColorStop(0.3, 'rgba(0,0,0,0)');
+  rimGrad.addColorStop(1, 'rgba(0,0,0,0.35)');
+  ctx.fillStyle = rimGrad;
+  ctx.fillRect(0, personTop, W, H - personTop);
+
+  // Side rim lights (colored glow on edges)
+  const rimL = ctx.createLinearGradient(0, 0, W * 0.4, 0);
+  rimL.addColorStop(0, emo.lightColor.replace(/[\d.]+\)/, '0.4)'));
+  rimL.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rimL;
+  ctx.fillRect(0, personTop, W * 0.4, H - personTop);
+
+  const rimR = ctx.createLinearGradient(W, 0, W * 0.6, 0);
+  rimR.addColorStop(0, emo.lightColor.replace(/[\d.]+\)/, '0.4)'));
+  rimR.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rimR;
+  ctx.fillRect(W * 0.6, personTop, W * 0.4, H - personTop);
+
+  ctx.restore();
+}
+
+// ── Vignette ──
+function drawVignette(ctx, W, H, strength) {
+  const vGrad = ctx.createRadialGradient(W/2, H/2, H*0.2, W/2, H/2, H*0.8);
+  vGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  vGrad.addColorStop(1, `rgba(0,0,0,${strength})`);
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, W, H);
+}
+
+// ── Text ──
+function drawText(ctx, l1, l2, W, H, colorMain, isPortrait, v) {
+  ctx.save();
+  ctx.textAlign = 'center';
+
+  // Font sizes based on format + version
+  const baseFontSize = isPortrait ? W * 0.115 : W * 0.072;
+  const fontVariations = [1.0, 0.95, 1.05];
+  const fontSize = Math.round(baseFontSize * fontVariations[v]);
+
+  const yStart = isPortrait ? H * 0.1 : H * 0.1;
+  const lineHeight = fontSize * 1.25;
+
+  // Shadow / stroke for pop
+  ctx.font = `900 ${fontSize}px 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif`;
+  ctx.shadowColor = 'rgba(0,0,0,0.95)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetX = 3;
+  ctx.shadowOffsetY = 3;
+
+  // Stroke outline
+  ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+  ctx.lineWidth = fontSize * 0.08;
+  ctx.lineJoin = 'round';
+
+  const lines = [l1, l2].filter(Boolean);
+  lines.forEach((line, i) => {
+    const y = yStart + i * lineHeight + fontSize;
+    if (line) {
+      ctx.strokeText(line, W / 2, y);
+      ctx.fillStyle = colorMain;
+      ctx.fillText(line, W / 2, y);
+    }
+  });
+
+  ctx.restore();
+}
+
+// ── Accent line ──
+function drawAccentLine(ctx, W, H, textAreaH, accentColor, isPortrait) {
+  const lineY = isPortrait ? H * 0.44 : H * 0.4;
+  const lineW = W * 0.55;
+  ctx.save();
+  ctx.strokeStyle = accentColor;
+  ctx.lineWidth = 2.5;
+  ctx.globalAlpha = 0.6;
+  ctx.beginPath();
+  ctx.moveTo((W - lineW) / 2, lineY);
+  ctx.lineTo((W + lineW) / 2, lineY);
+  ctx.stroke();
+
+  // Glow dots on ends
+  ctx.fillStyle = accentColor;
+  ctx.globalAlpha = 0.8;
+  ctx.beginPath();
+  ctx.arc((W - lineW) / 2, lineY, 4, 0, Math.PI * 2);
+  ctx.arc((W + lineW) / 2, lineY, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// ── Add card to grid ──
+function addCard(format, canvas, version) {
+  const gridId = format === 'portrait' ? 'portraitGrid' : 'landscapeGrid';
+  const grid = document.getElementById(gridId);
+
+  const card = document.createElement('div');
+  card.className = 'cover-card';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'cover-canvas-wrap';
+  wrap.appendChild(canvas);
+
+  const footer = document.createElement('div');
+  footer.className = 'card-foot';
+  footer.innerHTML = `
+    <span class="ver-tag">版本 ${version}</span>
+    <button class="dl-btn" onclick="downloadCanvas(this.closest('.cover-card').querySelector('canvas'), '封面_${format}_V${version}.png')">⬇ 下载</button>
+  `;
+
+  card.appendChild(wrap);
+  card.appendChild(footer);
+  grid.appendChild(card);
+
+  document.getElementById('coversBody').style.display = 'block';
+}
+
+// ── Download ──
+function downloadCanvas(canvas, name) {
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = name;
+  a.click();
+  toast('开始下载…', 'inf');
+}
+
+// ── Toast ──
+function toast(msg, type='inf') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+</script>
+</body>
+</html>
